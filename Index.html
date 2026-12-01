@@ -198,34 +198,38 @@
   </div>
 
   <script>
-    //
+    // =====================================================
+    // CẦU NỐI TỚI GOOGLE APPS SCRIPT
+    // >>> DÁN LINK WEB APP (kết thúc bằng /exec) VÀO ĐÂY <<<
+    // =====================================================
     const API_URL = 'https://script.google.com/macros/s/AKfycbw7FjyXf64v8VFonq2C7tbwMulpGOYoF584O-TB_jr_IoT1VV12LaeRTJuywti0dljkbA/exec';
 
-const google = {
-  script: {
-    get run() {
-      let ok = () => {}, fail = (e) => alert('Lỗi: ' + e.message);
-      const proxy = new Proxy({}, {
-        get(_, prop) {
-          if (prop === 'withSuccessHandler') return f => { ok = f; return proxy; };
-          if (prop === 'withFailureHandler') return f => { fail = f; return proxy; };
-          return (...args) => {
-            fetch(API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tránh lỗi CORS
-              body: JSON.stringify({ fn: prop, args })
-            })
-              .then(r => r.json())
-              .then(r => { if (!r.ok) throw new Error(r.error); ok(r.data); })
-              .catch(fail);
-          };
+    const google = {
+      script: {
+        get run() {
+          let ok = () => {}, fail = (e) => alert('Lỗi: ' + e.message);
+          const proxy = new Proxy({}, {
+            get(_, prop) {
+              if (prop === 'withSuccessHandler') return f => { ok = f; return proxy; };
+              if (prop === 'withFailureHandler') return f => { fail = f; return proxy; };
+              return (...args) => {
+                fetch(API_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tránh lỗi CORS
+                  body: JSON.stringify({ fn: prop, args })
+                })
+                  .then(r => r.json())
+                  .then(r => { if (!r.ok) throw new Error(r.error); ok(r.data); })
+                  .catch(fail);
+              };
+            }
+          });
+          return proxy;
         }
-      });
-      return proxy;
-    }
-  }
-};
-    //
+      }
+    };
+    // =====================================================
+
     let currentUser = null;
     let currentLogs = [];
     let currentAccounts = [];
@@ -284,7 +288,7 @@ const google = {
         .withFailureHandler(onError)
         .withSuccessHandler(list => {
           const sel = document.getElementById('classSelect');
-          sel.innerHTML = list.map(name => `<option value="${name}">${name}</option>`).join('');
+          sel.innerHTML = list.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
           if (list.length > 0) loadLogs();
         })
         .getClassSheets();
@@ -489,4 +493,3 @@ const google = {
   </script>
 </body>
 </html>
-
