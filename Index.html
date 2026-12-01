@@ -1,4 +1,205 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbw7FjyXf64v8VFonq2C7tbwMulpGOYoF584O-TB_jr_IoT1VV12LaeRTJuywti0dljkbA/exec';
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhật Ký Giờ Học</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #1e293b; }
+    .hidden { display: none !important; }
+
+    /* Login */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .login-card { background: #fff; padding: 32px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+    .login-card h2 { margin: 0 0 20px; text-align: center; color: #0f172a; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px;
+    }
+
+    /* Buttons */
+    .btn { padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-warning { background: #eab308; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-secondary { background: #64748b; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Topbar & Main */
+    .topbar { background: #0f172a; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #2563eb; margin-left: 8px; }
+    .badge-admin { background: #dc2626; }
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+    .tab-btn { background: #e2e8f0; color: #334155; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+
+    /* Card & Toolbar */
+    .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .toolbar select, .toolbar input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 9px 10px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; white-space: nowrap; }
+    tr:hover { background: #f8fafc; }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+    .modal { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { margin: 0 0 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+  <!-- MÀN HÌNH ĐĂNG NHẬP -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h2>Đăng Nhập Hệ Thống</h2>
+      <div class="form-group">
+        <label>Tên đăng nhập</label>
+        <input type="text" id="loginUser" placeholder="Nhập username...">
+      </div>
+      <div class="form-group">
+        <label>Mật khẩu</label>
+        <input type="password" id="loginPass" placeholder="Nhập mật khẩu..." onkeydown="if(event.key==='Enter') doLogin()">
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Đăng nhập</button>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH CHÍNH -->
+  <div id="appView" class="hidden">
+    <div class="topbar">
+      <div>
+        <strong>NHẬT KÝ GIỜ HỌC</strong>
+        <span id="userLabel" style="margin-left: 12px; font-size: 13px;"></span>
+        <span id="roleBadge" class="badge"></span>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="doLogout()">Đăng xuất</button>
+    </div>
+
+    <div class="container">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('logsTab', this)">Nhật Ký Giờ Học</button>
+        <button class="tab-btn admin-only hidden" onclick="switchTab('accountsTab', this)">Quản Lý Tài Khoản</button>
+      </div>
+
+      <!-- TAB 1: NHẬT KÝ GIỜ HỌC -->
+      <div id="logsTab" class="card">
+        <div class="toolbar">
+          <label><strong>Chọn lớp:</strong></label>
+          <select id="classSelect" onchange="loadLogs()"></select>
+          <input type="text" id="searchLog" placeholder="Tìm tên HS, GV, môn..." oninput="renderLogs()">
+          <button class="btn btn-success" onclick="openLogModal()">+ Thêm nhật ký</button>
+          <button class="btn btn-primary admin-only hidden" onclick="createClassPrompt()">+ Tạo sheet lớp mới</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Buổi</th>
+                <th>Tiết</th>
+                <th>Lớp</th>
+                <th>Môn học</th>
+                <th>Giáo viên</th>
+                <th>Tên HS vi phạm</th>
+                <th>Ghi chú / Xử lý</th>
+                <th class="admin-only hidden">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: QUẢN LÝ TÀI KHOẢN (CHỈ ADMIN) -->
+      <div id="accountsTab" class="card hidden">
+        <div class="toolbar">
+          <label><strong>Bảng tài khoản:</strong></label>
+          <select id="accSheetSelect" onchange="loadAccounts()">
+            <option value="useadmin">useadmin (Admin)</option>
+            <option value="usergvcn">usergvcn (GVCN)</option>
+            <option value="user">user (Lớp trưởng)</option>
+          </select>
+          <button class="btn btn-success" onclick="openAccModal()">+ Thêm tài khoản</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>TT</th>
+                <th>Username</th>
+                <th>Mật khẩu</th>
+                <th>Quyền (Role)</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="accBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM / SỬA NHẬT KÝ -->
+  <div id="logModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="logModalTitle">Thêm Nhật Ký</h3>
+      <input type="hidden" id="editLogRowIndex">
+      <div class="form-group"><label>Ngày</label><input type="text" id="fNgay" placeholder="VD: 01/12/2026"></div>
+      <div class="form-group"><label>Buổi</label><input type="text" id="fBuoi" placeholder="Sáng / Chiều"></div>
+      <div class="form-group"><label>Tiết</label><input type="text" id="fTiet" placeholder="VD: 1, 2..."></div>
+      <div class="form-group"><label>Lớp</label><input type="text" id="fLop"></div>
+      <div class="form-group"><label>Môn học</label><input type="text" id="fMon"></div>
+      <div class="form-group"><label>Giáo viên</label><input type="text" id="fGV"></div>
+      <div class="form-group"><label>Tên HS vi phạm</label><input type="text" id="fHS"></div>
+      <div class="form-group"><label>Ghi chú / Xử lý</label><textarea id="fGhiChu" rows="2"></textarea></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('logModal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveLog()">Lưu lại</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL THÊM / SỬA TÀI KHOẢN -->
+  <div id="accModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="accModalTitle">Thêm Tài Khoản</h3>
+      <input type="hidden" id="editAccRowIndex">
+      <input type="hidden" id="editAccTT">
+      <div class="form-group"><label>Username</label><input type="text" id="aUser"></div>
+      <div class="form-group"><label>Mật khẩu</label><input type="text" id="aPass"></div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="aRole">
+          <option value="admin">admin</option>
+          <option value="gvcn">gvcn</option>
+          <option value="lt">lt</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('accModal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveAccountItem()">Lưu lại</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    //
+    const API_URL = 'https://script.google.com/macros/s/AKfycbw7FjyXf64v8VFonq2C7tbwMulpGOYoF584O-TB_jr_IoT1VV12LaeRTJuywti0dljkbA/exec';
 
 const google = {
   script: {
@@ -24,3 +225,268 @@ const google = {
     }
   }
 };
+    //
+    let currentUser = null;
+    let currentLogs = [];
+    let currentAccounts = [];
+
+    function onError(err) {
+      alert('Lỗi hệ thống: ' + (err.message || err));
+    }
+
+    // 1. ĐĂNG NHẬP / ĐĂNG XUẤT
+    function doLogin() {
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          if (!res.success) { alert(res.message); return; }
+          currentUser = res;
+          document.getElementById('loginView').classList.add('hidden');
+          document.getElementById('appView').classList.remove('hidden');
+          document.getElementById('userLabel').textContent = 'Xin chào: ' + res.username;
+
+          const badge = document.getElementById('roleBadge');
+          badge.textContent = res.isAdmin ? 'ADMIN (TOÀN QUYỀN)' : res.role.toUpperCase();
+          badge.classList.toggle('badge-admin', res.isAdmin);
+
+          document.querySelectorAll('.admin-only').forEach(el => {
+            el.classList.toggle('hidden', !res.isAdmin);
+          });
+
+          loadClassList();
+        })
+        .checkLogin(u, p);
+    }
+
+    function doLogout() {
+      currentUser = null;
+      document.getElementById('loginPass').value = '';
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+
+    function switchTab(tabId, btn) {
+      document.getElementById('logsTab').classList.add('hidden');
+      document.getElementById('accountsTab').classList.add('hidden');
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      if (tabId === 'accountsTab' && currentUser?.isAdmin) loadAccounts();
+    }
+
+    // 2. NHẬT KÝ GIỜ HỌC
+    function loadClassList() {
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(list => {
+          const sel = document.getElementById('classSelect');
+          sel.innerHTML = list.map(name => `<option value="${name}">${name}</option>`).join('');
+          if (list.length > 0) loadLogs();
+        })
+        .getClassSheets();
+    }
+
+    function loadLogs() {
+      const sheetName = document.getElementById('classSelect').value;
+      if (!sheetName) return;
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          if (!res.success) { alert(res.message); return; }
+          currentLogs = res.rows || [];
+          renderLogs();
+        })
+        .getLogData(sheetName);
+    }
+
+    function renderLogs() {
+      const kw = document.getElementById('searchLog').value.trim().toLowerCase();
+      const tbody = document.getElementById('logsBody');
+      const filtered = currentLogs.filter(r =>
+        !kw ||
+        Object.values(r).some(v => String(v).toLowerCase().includes(kw))
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center">Chưa có dữ liệu</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${esc(r.ngay)}</td>
+          <td>${esc(r.buoi)}</td>
+          <td>${esc(r.tiet)}</td>
+          <td>${esc(r.lop)}</td>
+          <td>${esc(r.monHoc)}</td>
+          <td>${esc(r.giaoVien)}</td>
+          <td>${esc(r.hsViPham)}</td>
+          <td>${esc(r.ghiChu)}</td>
+          ${currentUser?.isAdmin ? `
+            <td style="white-space:nowrap">
+              <button class="btn btn-warning btn-sm" onclick="openLogModal(${r.rowIndex})">Sửa</button>
+              <button class="btn btn-danger btn-sm" onclick="removeLog(${r.rowIndex})">Xóa</button>
+            </td>` : ''}
+        </tr>
+      `).join('');
+    }
+
+    function openLogModal(rowIndex = null) {
+      const sheetName = document.getElementById('classSelect').value;
+      document.getElementById('editLogRowIndex').value = rowIndex || '';
+      document.getElementById('logModalTitle').textContent = rowIndex ? 'Sửa Nhật Ký' : 'Thêm Nhật Ký Mới';
+
+      if (rowIndex) {
+        const item = currentLogs.find(x => x.rowIndex === rowIndex);
+        document.getElementById('fNgay').value = item.ngay;
+        document.getElementById('fBuoi').value = item.buoi;
+        document.getElementById('fTiet').value = item.tiet;
+        document.getElementById('fLop').value = item.lop;
+        document.getElementById('fMon').value = item.monHoc;
+        document.getElementById('fGV').value = item.giaoVien;
+        document.getElementById('fHS').value = item.hsViPham;
+        document.getElementById('fGhiChu').value = item.ghiChu;
+      } else {
+        ['fNgay','fBuoi','fTiet','fMon','fGV','fHS','fGhiChu'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('fLop').value = sheetName;
+      }
+      document.getElementById('logModal').classList.remove('hidden');
+    }
+
+    function saveLog() {
+      const sheetName = document.getElementById('classSelect').value;
+      const rowIndex = document.getElementById('editLogRowIndex').value;
+      const record = {
+        ngay: document.getElementById('fNgay').value,
+        buoi: document.getElementById('fBuoi').value,
+        tiet: document.getElementById('fTiet').value,
+        lop: document.getElementById('fLop').value,
+        monHoc: document.getElementById('fMon').value,
+        giaoVien: document.getElementById('fGV').value,
+        hsViPham: document.getElementById('fHS').value,
+        ghiChu: document.getElementById('fGhiChu').value
+      };
+
+      const runner = google.script.run.withFailureHandler(onError).withSuccessHandler(res => {
+        alert(res.message);
+        if (res.success) { closeModal('logModal'); loadLogs(); }
+      });
+
+      if (rowIndex) runner.updateLogRow(currentUser.username, sheetName, rowIndex, record);
+      else runner.addLogRow(currentUser.username, sheetName, record);
+    }
+
+    function removeLog(rowIndex) {
+      if (!confirm('Bạn chắc chắn muốn xóa dòng này?')) return;
+      const sheetName = document.getElementById('classSelect').value;
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          alert(res.message);
+          if (res.success) loadLogs();
+        })
+        .deleteLogRow(currentUser.username, sheetName, rowIndex);
+    }
+
+    function createClassPrompt() {
+      const name = prompt('Nhập tên lớp mới (VD: 7A1):');
+      if (!name) return;
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          alert(res.message);
+          if (res.success) loadClassList();
+        })
+        .createNewClassSheet(currentUser.username, name);
+    }
+
+    // 3. QUẢN LÝ TÀI KHOẢN (ADMIN)
+    function loadAccounts() {
+      const target = document.getElementById('accSheetSelect').value;
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          if (!res.success) { alert(res.message); return; }
+          currentAccounts = res.accounts || [];
+          const tbody = document.getElementById('accBody');
+          tbody.innerHTML = currentAccounts.map(a => `
+            <tr>
+              <td>${esc(a.tt)}</td>
+              <td>${esc(a.username)}</td>
+              <td>${esc(a.pass)}</td>
+              <td>${esc(a.role)}</td>
+              <td>
+                <button class="btn btn-warning btn-sm" onclick="openAccModal(${a.rowIndex})">Sửa</button>
+                <button class="btn btn-danger btn-sm" onclick="removeAccount(${a.rowIndex})">Xóa</button>
+              </td>
+            </tr>
+          `).join('');
+        })
+        .getAccounts(currentUser.username, target);
+    }
+
+    function openAccModal(rowIndex = null) {
+      document.getElementById('editAccRowIndex').value = rowIndex || '';
+      document.getElementById('accModalTitle').textContent = rowIndex ? 'Sửa Tài Khoản' : 'Thêm Tài Khoản';
+      if (rowIndex) {
+        const acc = currentAccounts.find(x => x.rowIndex === rowIndex);
+        document.getElementById('editAccTT').value = acc.tt;
+        document.getElementById('aUser').value = acc.username;
+        document.getElementById('aPass').value = acc.pass;
+        document.getElementById('aRole').value = acc.role || 'lt';
+      } else {
+        document.getElementById('editAccTT').value = '';
+        document.getElementById('aUser').value = '';
+        document.getElementById('aPass').value = '';
+        document.getElementById('aRole').value = 'lt';
+      }
+      document.getElementById('accModal').classList.remove('hidden');
+    }
+
+    function saveAccountItem() {
+      const target = document.getElementById('accSheetSelect').value;
+      const acc = {
+        rowIndex: document.getElementById('editAccRowIndex').value || null,
+        tt: document.getElementById('editAccTT').value,
+        username: document.getElementById('aUser').value,
+        pass: document.getElementById('aPass').value,
+        role: document.getElementById('aRole').value
+      };
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          alert(res.message);
+          if (res.success) { closeModal('accModal'); loadAccounts(); }
+        })
+        .saveAccount(currentUser.username, target, acc);
+    }
+
+    function removeAccount(rowIndex) {
+      if (!confirm('Xóa tài khoản này?')) return;
+      const target = document.getElementById('accSheetSelect').value;
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          alert(res.message);
+          if (res.success) loadAccounts();
+        })
+        .deleteAccount(currentUser.username, target, rowIndex);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[m]));
+    }
+  </script>
+</body>
+</html>
+
