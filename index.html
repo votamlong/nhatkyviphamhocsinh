@@ -20,10 +20,12 @@
     }
 
     /* Buttons */
-    .btn { padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .btn { padding: 8px 13px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: #2563eb; color: #fff; }
     .btn-primary:hover { background: #1d4ed8; }
     .btn-success { background: #16a34a; color: #fff; }
+    .btn-success:hover { background: #15803d; }
     .btn-warning { background: #eab308; color: #fff; }
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-secondary { background: #64748b; color: #fff; }
@@ -33,7 +35,7 @@
     .topbar { background: #0f172a; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #2563eb; margin-left: 8px; }
     .badge-admin { background: #dc2626; }
-    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .container { max-width: 1280px; margin: 20px auto; padding: 0 16px; }
 
     /* Tabs */
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
@@ -42,15 +44,33 @@
 
     /* Card & Toolbar */
     .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
     .toolbar select, .toolbar input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    .status-toast { font-size: 13px; font-weight: 600; color: #16a34a; margin-left: auto; }
+    .quick-hint { font-size: 12px; color: #475569; margin-bottom: 8px; }
 
-    /* Table */
+    /* Table & Quick-Add Row */
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border: 1px solid #e2e8f0; padding: 9px 10px; text-align: left; }
+    th, td { border: 1px solid #e2e8f0; padding: 7px 8px; text-align: left; }
     th { background: #f8fafc; font-weight: 700; color: #334155; white-space: nowrap; }
     tr:hover { background: #f8fafc; }
+
+    .quick-row { background: #eff6ff !important; }
+    .quick-row td { padding: 5px; border-color: #bfdbfe; }
+    .quick-input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #93c5fd;
+      border-radius: 5px;
+      font-size: 13px;
+      background: #fff;
+    }
+    .quick-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.18);
+    }
 
     /* Modal */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
@@ -98,25 +118,49 @@
       <div id="logsTab" class="card">
         <div class="toolbar">
           <label><strong>Chọn lớp:</strong></label>
-          <select id="classSelect" onchange="loadLogs()"></select>
+          <select id="classSelect" onchange="onClassChange()"></select>
           <input type="text" id="searchLog" placeholder="Tìm tên HS, GV, môn..." oninput="renderLogs()">
-          <button class="btn btn-success" onclick="openLogModal()">+ Thêm nhật ký</button>
           <button class="btn btn-primary admin-only hidden" onclick="createClassPrompt()">+ Tạo sheet lớp mới</button>
+          <span id="quickStatus" class="status-toast"></span>
+        </div>
+
+        <div class="quick-hint">
+          ⚡ <strong>Nhập nhanh:</strong> Điền trực tiếp ở dòng màu xanh đầu bảng rồi nhấn <strong>Enter</strong> (hoặc bấm <strong>Lưu</strong>). Hệ thống tự giữ lại Ngày/Buổi/Tiết/Môn/GV để nhập liên tiếp nhiều HS.
         </div>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Ngày</th>
-                <th>Buổi</th>
-                <th>Tiết</th>
-                <th>Lớp</th>
-                <th>Môn học</th>
-                <th>Giáo viên</th>
+                <th style="width:105px">Ngày</th>
+                <th style="width:85px">Buổi</th>
+                <th style="width:65px">Tiết</th>
+                <th style="width:75px">Lớp</th>
+                <th style="width:130px">Môn học</th>
+                <th style="width:160px">Giáo viên</th>
                 <th>Tên HS vi phạm</th>
                 <th>Ghi chú / Xử lý</th>
-                <th class="admin-only hidden">Thao tác</th>
+                <th style="width:110px">Thao tác</th>
+              </tr>
+              <!-- DÒNG NHẬP NHANH CHO HỌC SINH -->
+              <tr class="quick-row" onkeydown="handleQuickEnter(event)">
+                <td><input type="text" id="qNgay" class="quick-input" placeholder="dd/mm/yyyy"></td>
+                <td>
+                  <select id="qBuoi" class="quick-input">
+                    <option value="Sáng">Sáng</option>
+                    <option value="Chiều">Chiều</option>
+                  </select>
+                </td>
+                <td><input type="text" id="qTiet" class="quick-input" placeholder="1, 2..."></td>
+                <td><input type="text" id="qLop" class="quick-input"></td>
+                <td><input type="text" id="qMon" class="quick-input" placeholder="Môn học"></td>
+                <td><input type="text" id="qGV" class="quick-input" placeholder="Tên GV"></td>
+                <td><input type="text" id="qHS" class="quick-input" placeholder="Tên HS vi phạm..."></td>
+                <td><input type="text" id="qGhiChu" class="quick-input" placeholder="Nội dung / xử lý..."></td>
+                <td style="white-space:nowrap; text-align:center;">
+                  <button id="btnQuickSave" class="btn btn-success btn-sm" onclick="saveQuickRow()">+ Lưu</button>
+                  <button class="btn btn-secondary btn-sm" title="Xóa trắng ô nhập" onclick="resetQuickRow(true)">↺</button>
+                </td>
               </tr>
             </thead>
             <tbody id="logsBody"></tbody>
@@ -154,14 +198,14 @@
     </div>
   </div>
 
-  <!-- MODAL THÊM / SỬA NHẬT KÝ -->
+  <!-- MODAL SỬA NHẬT KÝ (CHỈ ADMIN) -->
   <div id="logModal" class="modal-backdrop hidden">
     <div class="modal">
-      <h3 id="logModalTitle">Thêm Nhật Ký</h3>
+      <h3 id="logModalTitle">Sửa Nhật Ký</h3>
       <input type="hidden" id="editLogRowIndex">
-      <div class="form-group"><label>Ngày</label><input type="text" id="fNgay" placeholder="VD: 01/12/2026"></div>
-      <div class="form-group"><label>Buổi</label><input type="text" id="fBuoi" placeholder="Sáng / Chiều"></div>
-      <div class="form-group"><label>Tiết</label><input type="text" id="fTiet" placeholder="VD: 1, 2..."></div>
+      <div class="form-group"><label>Ngày</label><input type="text" id="fNgay"></div>
+      <div class="form-group"><label>Buổi</label><input type="text" id="fBuoi"></div>
+      <div class="form-group"><label>Tiết</label><input type="text" id="fTiet"></div>
       <div class="form-group"><label>Lớp</label><input type="text" id="fLop"></div>
       <div class="form-group"><label>Môn học</label><input type="text" id="fMon"></div>
       <div class="form-group"><label>Giáo viên</label><input type="text" id="fGV"></div>
@@ -200,9 +244,8 @@
   <script>
     // =====================================================
     // CẦU NỐI TỚI GOOGLE APPS SCRIPT
-    // >>> DÁN LINK WEB APP (kết thúc bằng /exec) VÀO ĐÂY <<<
     // =====================================================
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzJd1SURdleNL6bU1QcqGJ7CMVnmUYy1JCqz-JU0h0SZAkpm8SA-6G1O-IeTOBtWSDPNQ/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbw0Nr8fbBtJIlv1q_js3V6BayaDtOqAFOyN7t1K2rMdBo43AZBG9ixlgp8wbfKFipujcg/exec';
 
     const google = {
       script: {
@@ -215,7 +258,7 @@
               return (...args) => {
                 fetch(API_URL, {
                   method: 'POST',
-                  headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // tránh lỗi CORS
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                   body: JSON.stringify({ fn: prop, args })
                 })
                   .then(r => r.json())
@@ -235,7 +278,41 @@
     let currentAccounts = [];
 
     function onError(err) {
+      const btn = document.getElementById('btnQuickSave');
+      if (btn) { btn.disabled = false; btn.textContent = '+ Lưu'; }
       alert('Lỗi hệ thống: ' + (err.message || err));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('quickStatus');
+      el.textContent = msg;
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function getDefaultSession() {
+      return new Date().getHours() < 12 ? 'Sáng' : 'Chiều';
+    }
+
+    function resetQuickRow(clearAll = false) {
+      const sheetName = document.getElementById('classSelect').value || '';
+      if (clearAll) {
+        document.getElementById('qNgay').value = getTodayStr();
+        document.getElementById('qBuoi').value = getDefaultSession();
+        document.getElementById('qTiet').value = '';
+        document.getElementById('qMon').value = '';
+        document.getElementById('qGV').value = '';
+      }
+      document.getElementById('qLop').value = sheetName;
+      document.getElementById('qHS').value = '';
+      document.getElementById('qGhiChu').value = '';
     }
 
     // 1. ĐĂNG NHẬP / ĐĂNG XUẤT
@@ -282,16 +359,23 @@
       if (tabId === 'accountsTab' && currentUser?.isAdmin) loadAccounts();
     }
 
-    // 2. NHẬT KÝ GIỜ HỌC
+    // 2. NHẬT KÝ GIỜ HỌC & NHẬP NHANH
     function loadClassList() {
       google.script.run
         .withFailureHandler(onError)
         .withSuccessHandler(list => {
           const sel = document.getElementById('classSelect');
           sel.innerHTML = list.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-          if (list.length > 0) loadLogs();
+          if (list.length > 0) {
+            onClassChange();
+          }
         })
         .getClassSheets();
+    }
+
+    function onClassChange() {
+      resetQuickRow(true);
+      loadLogs();
     }
 
     function loadLogs() {
@@ -305,6 +389,54 @@
           renderLogs();
         })
         .getLogData(sheetName);
+    }
+
+    function handleQuickEnter(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveQuickRow();
+      }
+    }
+
+    function saveQuickRow() {
+      const sheetName = document.getElementById('classSelect').value;
+      if (!sheetName) return;
+
+      const record = {
+        ngay: document.getElementById('qNgay').value.trim(),
+        buoi: document.getElementById('qBuoi').value.trim(),
+        tiet: document.getElementById('qTiet').value.trim(),
+        lop: document.getElementById('qLop').value.trim() || sheetName,
+        monHoc: document.getElementById('qMon').value.trim(),
+        giaoVien: document.getElementById('qGV').value.trim(),
+        hsViPham: document.getElementById('qHS').value.trim(),
+        ghiChu: document.getElementById('qGhiChu').value.trim()
+      };
+
+      if (!record.ngay || !record.tiet || !record.monHoc) {
+        alert('Vui lòng nhập ít nhất Ngày, Tiết và Môn học!');
+        return;
+      }
+
+      const btn = document.getElementById('btnQuickSave');
+      btn.disabled = true;
+      btn.textContent = 'Đang lưu...';
+
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.textContent = '+ Lưu';
+          if (res.success) {
+            showToast('✓ ' + res.message);
+            resetQuickRow(false); // Giữ Ngày, Buổi, Tiết, Môn, GV để nhập tiếp HS khác
+            document.getElementById('qHS').focus();
+            loadLogs();
+          } else {
+            alert(res.message);
+          }
+        })
+        .addLogRow(currentUser.username, sheetName, record);
     }
 
     function renderLogs() {
@@ -330,34 +462,28 @@
           <td>${esc(r.giaoVien)}</td>
           <td>${esc(r.hsViPham)}</td>
           <td>${esc(r.ghiChu)}</td>
-          ${currentUser?.isAdmin ? `
-            <td style="white-space:nowrap">
+          <td style="white-space:nowrap; text-align:center;">
+            ${currentUser?.isAdmin ? `
               <button class="btn btn-warning btn-sm" onclick="openLogModal(${r.rowIndex})">Sửa</button>
               <button class="btn btn-danger btn-sm" onclick="removeLog(${r.rowIndex})">Xóa</button>
-            </td>` : ''}
+            ` : '<span style="color:#94a3b8; font-size:12px;">Đã ghi</span>'}
+          </td>
         </tr>
       `).join('');
     }
 
-    function openLogModal(rowIndex = null) {
-      const sheetName = document.getElementById('classSelect').value;
-      document.getElementById('editLogRowIndex').value = rowIndex || '';
-      document.getElementById('logModalTitle').textContent = rowIndex ? 'Sửa Nhật Ký' : 'Thêm Nhật Ký Mới';
-
-      if (rowIndex) {
-        const item = currentLogs.find(x => x.rowIndex === rowIndex);
-        document.getElementById('fNgay').value = item.ngay;
-        document.getElementById('fBuoi').value = item.buoi;
-        document.getElementById('fTiet').value = item.tiet;
-        document.getElementById('fLop').value = item.lop;
-        document.getElementById('fMon').value = item.monHoc;
-        document.getElementById('fGV').value = item.giaoVien;
-        document.getElementById('fHS').value = item.hsViPham;
-        document.getElementById('fGhiChu').value = item.ghiChu;
-      } else {
-        ['fNgay','fBuoi','fTiet','fMon','fGV','fHS','fGhiChu'].forEach(id => document.getElementById(id).value = '');
-        document.getElementById('fLop').value = sheetName;
-      }
+    function openLogModal(rowIndex) {
+      document.getElementById('editLogRowIndex').value = rowIndex;
+      const item = currentLogs.find(x => x.rowIndex === rowIndex);
+      if (!item) return;
+      document.getElementById('fNgay').value = item.ngay;
+      document.getElementById('fBuoi').value = item.buoi;
+      document.getElementById('fTiet').value = item.tiet;
+      document.getElementById('fLop').value = item.lop;
+      document.getElementById('fMon').value = item.monHoc;
+      document.getElementById('fGV').value = item.giaoVien;
+      document.getElementById('fHS').value = item.hsViPham;
+      document.getElementById('fGhiChu').value = item.ghiChu;
       document.getElementById('logModal').classList.remove('hidden');
     }
 
@@ -375,13 +501,13 @@
         ghiChu: document.getElementById('fGhiChu').value
       };
 
-      const runner = google.script.run.withFailureHandler(onError).withSuccessHandler(res => {
-        alert(res.message);
-        if (res.success) { closeModal('logModal'); loadLogs(); }
-      });
-
-      if (rowIndex) runner.updateLogRow(currentUser.username, sheetName, rowIndex, record);
-      else runner.addLogRow(currentUser.username, sheetName, record);
+      google.script.run
+        .withFailureHandler(onError)
+        .withSuccessHandler(res => {
+          alert(res.message);
+          if (res.success) { closeModal('logModal'); loadLogs(); }
+        })
+        .updateLogRow(currentUser.username, sheetName, rowIndex, record);
     }
 
     function removeLog(rowIndex) {
